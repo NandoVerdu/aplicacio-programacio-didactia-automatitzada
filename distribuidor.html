@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <base target="_top">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/sweetalert2@11/dist/sweetalert2.min.css">
+  <style>
+    body { font-family: Arial, sans-serif; padding: 1rem; }
+    table { width: 100%; border-collapse: collapse; margin-top: 1rem; }
+    th, td { border: 1px solid #ddd; padding: 8px; vertical-align: top; }
+    th { background-color: #f2f2f2; }
+    .ud-header { background-color: #cce5ff; font-weight: bold; }
+    .actividad { margin-left: 1rem; }
+    .contenedor-botones { margin-top: 20px; padding-top: 10px; border-top: 1px solid #ccc; display: flex; gap: 10px; }
+    button { padding: 10px 15px; font-size: 14px; cursor: pointer; border-radius: 4px; border: 1px solid #888; }
+    button:disabled { cursor: not-allowed; background-color: #f0f0f0; color: #999; }
+    .semana-evaluacion { background-color: #fff3cd; }
+    .semana-evaluacion td { border-color: #f5c6cb; }
+    .etiqueta-evaluacion {
+      background-color: #ffc107;
+      color: #333;
+      font-weight: bold;
+      padding: 4px 8px;
+      border-radius: 4px;
+      margin-bottom: 5px;
+      display: inline-block;
+    }
+  </style>
+</head>
+<body>
+  <h2>Distribución Temporal de Actividades</h2>
+  <div id="tabla-contenedor">Cargando datos...</div>
+  <div class="contenedor-botones">
+    <button class="bg-blue-500 hover:bg-blue-700 text-white font-bold py-2 px-4 rounded" id="btn-guardar-fechas" onclick="registrarFechas()">Registrar Fechas en ACTIVIDADES</button>
+    <button class="bg-blue-500 hover:bg-blue-700 text-white font-bold py-2 px-4 rounded" id="btn-guardar-tabla" onclick="guardarTabla()">Guardar Tabla en TEMPORALIZACIÓN</button>
+  </div>
+
+  <script>
+    // --- FUNCIÓN PARA RENDERIZAR LA TABLA (MODIFICADA) ---
+    function renderizar(tabla) {
+      const contenedor = document.getElementById('tabla-contenedor');
+      if (!Array.isArray(tabla) || tabla.length === 0) {
+        contenedor.innerHTML = '<p>No hay datos disponibles.</p>';
+        document.getElementById('btn-guardar-fechas').disabled = true;
+        document.getElementById('btn-guardar-tabla').disabled = true;
+        return;
+      }
+      let html = `<table><thead><tr><th>Mes</th><th>Semana</th><th>Sesiones</th><th>Actividad</th></tr></thead><tbody>`;
+      
+      tabla.forEach(fila => {
+        const claseFila = fila.evento ? 'class="semana-evaluacion"' : '';
+        let actividadesHtml = fila.actividades.map(act => act.startsWith("UD") ? `<div class="ud-header">${act}</div>` : `<div class="actividad">${act}</div>`).join("");
+
+        // --- MODIFICADO: Añadir la etiqueta con la fecha ---
+        if (fila.evento) {
+          const fechaEvento = new Date(fila.evento.fecha);
+          const opcionesFecha = { day: '2-digit', month: '2-digit', year: 'numeric' };
+          const fechaFormateada = fechaEvento.toLocaleDateString('es-ES', opcionesFecha);
+          
+          actividadesHtml = `<div class="etiqueta-evaluacion">${fila.evento.nombre} (${fechaFormateada})</div>` + actividadesHtml;
+        }
+
+        html += `<tr ${claseFila}><td>${fila.mes||""}</td><td>${fila.semana||""}</td><td>${fila.sesiones??""}</td><td>${actividadesHtml}</td></tr>`;
+      });
+      html += '</tbody></table>';
+      contenedor.innerHTML = html;
+    }
+
+    // El resto del script JS no cambia
+    google.script.run.withSuccessHandler(renderizar).calcularDistribucionTemporal();
+    function registrarFechas() {
+      const btn = document.getElementById('btn-guardar-fechas');
+      btn.disabled = true; btn.textContent = 'Registrando Fechas...';
+      google.script.run.withSuccessHandler(onFechasGuardadas).guardarFechasEnActividades();
+    }
+    function onFechasGuardadas(mensaje) {
+      const btn = document.getElementById('btn-guardar-fechas');
+      btn.disabled = false;
+      btn.textContent = 'Registrar Fechas en ACTIVIDADES';
+       if (mensaje && mensaje.toLowerCase().startsWith('¡éxito!')) {
+            Swal.fire({ icon: 'success', title: 'Proceso Completado', text: mensaje, timer: 2000, showConfirmButton: false });
+        } else {
+            Swal.fire({ icon: 'error', title: 'Se Produjo un Error', text: mensaje || 'No se pudo completar la operación.' });
+        }
+    }
+    function guardarTabla() {
+      const btn = document.getElementById('btn-guardar-tabla');
+      btn.disabled = true; btn.textContent = 'Guardando Tabla...';
+      google.script.run.withSuccessHandler(onTablaGuardada).guardarTablaEnTemporalizacion();
+    }
+    function onTablaGuardada(mensaje) {
+      const btn = document.getElementById('btn-guardar-tabla');
+      btn.disabled = false;
+      btn.textContent = 'Guardar Tabla en TEMPORALIZACIÓN';
+     if (mensaje && mensaje.toLowerCase().startsWith('¡éxito!')) {
+            Swal.fire({ icon: 'success', title: 'Proceso Completado', text: mensaje, timer: 2000, showConfirmButton: false });
+        } else {
+            Swal.fire({ icon: 'error', title: 'Se Produjo un Error', text: mensaje || 'No se pudo completar la operación.' });
+        }
+    }
+  </script>
+</body>
+</html>

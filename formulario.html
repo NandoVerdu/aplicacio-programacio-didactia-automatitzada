@@ -1,0 +1,274 @@
+<!-- CÓDIGO COMPLETO Y CORREGIDO PARA TU ARCHIVO formulario.html -->
+
+<!DOCTYPE html>
+<html>
+<head>
+  <base target="_top">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/choices.js/public/assets/styles/choices.min.css" />
+  <script src="https://cdn.jsdelivr.net/npm/choices.js/public/assets/scripts/choices.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+  <style>
+    body {
+      font-family: 'Inter', sans-serif;
+    }
+    input[readonly] {
+      background-color: #f3f4f6;
+      cursor: not-allowed;
+    }
+  </style>
+</head>
+<body class="bg-gray-100 p-6">
+  <div class="max-w-3xl mx-auto bg-white shadow-md rounded-lg p-6">
+    <h2 class="text-2xl font-semibold text-center text-gray-800 mb-6">Registrar o Editar Actividad</h2>
+
+    <div class="mb-4">
+      <label for="actividadSelect" class="block font-semibold mb-1">Seleccionar actividad existente:</label>
+      <select id="actividadSelect" onchange="cargarActividadExistente()" class="w-full border border-gray-300 rounded-md p-2">
+        <option value="">-- Nueva actividad --</option>
+      </select>
+    </div>
+
+    <div class="mb-4"><label for="codigo" class="block font-semibold mb-1">Código:</label><input id="codigo" class="w-full border p-2 rounded" /></div>
+    <div class="mb-4"><label for="nombre" class="block font-semibold mb-1">Nombre:</label><input id="nombre" class="w-full border p-2 rounded" /></div>
+    <div class="mb-4"><label for="descripcion" class="block font-semibold mb-1">Descripción:</label><input id="descripcion" class="w-full border p-2 rounded" /></div>
+
+    <div class="mb-4">
+      <label for="duracion" class="block font-semibold mb-1">Duración total (calculada en horas):</label>
+      <input id="duracion" readonly class="w-full border p-2 rounded text-gray-700 font-semibold" />
+    </div>
+
+    <div class="mb-4"><label for="unidad" class="block font-semibold mb-1">Unidad Didáctica:</label><input id="unidad" type="number" class="w-full border p-2 rounded" /></div>
+
+    <div class="mb-4">
+      <label for="periodo" class="block font-semibold mb-1">Periodo de Evaluación:</label>
+      <select id="periodo" class="w-full border p-2 rounded">
+        <option value="">-- Seleccionar --</option>
+        <option>1ª Evaluación</option>
+        <option>2ª Evaluación</option>
+        <option>3ª Evaluación</option>
+      </select>
+    </div>
+
+    <!-- Selects múltiples con Choices.js -->
+    <div class="mb-4"><label for="metodologia" class="block font-semibold mb-1">Metodología:</label><select id="metodologia" multiple></select></div>
+    <div class="mb-4"><label for="agrupamientos" class="block font-semibold mb-1">Agrupamientos:</label><select id="agrupamientos" multiple></select></div>
+    <div class="mb-4"><label for="herramientas" class="block font-semibold mb-1">Herramientas TIC:</label><select id="herramientas" multiple></select></div>
+    <div class="mb-4"><label for="instrumentos" class="block font-semibold mb-1">Instrumentos de Evaluación:</label><select id="instrumentos" multiple></select></div>
+
+    <!-- Resultados -->
+    <div id="resultados-container" class="space-y-4 mt-6"></div>
+    <button onclick="añadirResultado()" class="bg-blue-600 text-white px-4 py-2 rounded hover:bg-blue-700 mt-4">➕ Añadir Resultado</button>
+    <br><br>
+    <button onclick="guardar()" class="bg-green-600 text-white px-4 py-2 rounded hover:bg-green-700">💾 Guardar Actividad</button>
+  </div>
+
+  <script>
+    let datosGlobales = {};
+    let filaEdicion = null;
+    const choicesInstances = {};
+    const opcionesChoices = {};
+
+    function initChoicesSelects() {
+      for (const id in opcionesChoices) {
+        const select = document.getElementById(id);
+        if (select && opcionesChoices[id]) {
+            select.innerHTML = "";
+            choicesInstances[id] = new Choices(select, { removeItemButton: true });
+            const opcionesParaChoices = opcionesChoices[id].map(opt => ({ value: opt, label: opt }));
+            choicesInstances[id].setChoices(opcionesParaChoices, 'value', 'label', false);
+        }
+      }
+    }
+
+    function setMultiValue(id, values) {
+      const instance = choicesInstances[id];
+      if (!instance) return;
+      instance.setValue(values);
+    }
+    
+    function getMultiValue(id) {
+      return choicesInstances[id]?.getValue(true) || [];
+    }
+
+    function actualizarDuracion() {
+      const horas = Array.from(document.querySelectorAll("input.criterio:checked")).map(el => {
+        const pesoInput = document.querySelector(`input.criterio-peso[data-id="${el.value}"]`);
+        return parseFloat(pesoInput?.value || 0);
+      });
+      const total = horas.reduce((acc, val) => acc + (isNaN(val) ? 0 : val), 0);
+      document.getElementById("duracion").value = total.toFixed(2);
+    }
+
+    function toggleInputHabilitado(checkbox) {
+      const id = checkbox.value;
+      const pesoInput = document.querySelector(`input.criterio-peso[data-id="${id}"]`);
+      if (checkbox.checked) {
+        pesoInput.disabled = false;
+      } else {
+        pesoInput.value = "0.00";
+        pesoInput.disabled = true;
+      }
+      actualizarDuracion();
+    }
+
+    function añadirResultado(raSeleccionado = "", criteriosSeleccionados = [], contenidosSeleccionados = []) {
+      const index = document.querySelectorAll(".bloque-resultado").length;
+      const div = document.createElement("div");
+      div.className = "bloque-resultado bg-gray-50 border p-4 rounded";
+
+      const criteriosId = `criterios-${index}`;
+      const contenidosId = `contenidos-${index}`;
+      const selectId = `resultado-select-${index}`;
+
+      div.innerHTML = `
+        <label class="block font-semibold mb-1">Resultado:</label>
+        <select id="${selectId}" class="w-full border p-2 rounded mb-3" onchange="cargarRelacionados(this.value, ${index})">
+          <option value="">-- Seleccionar --</option>
+          ${(datosGlobales.resultados || []).map(r => `<option value="${r[0]}" ${r[0] === raSeleccionado ? "selected" : ""}>${r[1]}</option>`).join("")}
+        </select>
+        <div id="${criteriosId}" class="mb-3"></div>
+        <div id="${contenidosId}"></div>
+      `;
+
+      document.getElementById("resultados-container").appendChild(div);
+      if (raSeleccionado) cargarRelacionados(raSeleccionado, index, criteriosSeleccionados, contenidosSeleccionados);
+    }
+
+    function cargarRelacionados(ra, index, criteriosSeleccionados = [], contenidosSeleccionados = []) {
+      const criterios = (datosGlobales.criterios || []).filter(c => c.ra === ra);
+      const contenidos = (datosGlobales.contenidos || []).filter(c => c.ra === ra);
+
+      const criteriosHtml = criterios.map(c => {
+        const criterioGuardado = criteriosSeleccionados.find(p => p.id === c.id);
+        const isChecked = !!criterioGuardado;
+        const peso = criterioGuardado?.peso || "0.00";
+        return `<div class="flex items-center space-x-2 mb-1">
+          <input type="checkbox" class="criterio" value="${c.id}" data-id="${c.id}" ${isChecked ? "checked" : ""} onchange="toggleInputHabilitado(this)">
+          <span>${c.descripcion}</span>
+          <input type="number" step="0.01" class="criterio-peso w-20 ml-2 p-1 border rounded" data-id="${c.id}" value="${peso}" ${isChecked ? "" : "disabled"} oninput="actualizarDuracion()">
+        </div>`;
+      }).join("");
+
+      const contenidosHtml = contenidos.map(c =>
+        `<label class="flex items-center space-x-2"><input type="checkbox" class="contenido" value="${c.id}" ${contenidosSeleccionados.includes(c.id) ? "checked" : ""}> <span>${c.descripcion}</span></label>`
+      ).join("");
+
+      document.getElementById(`criterios-${index}`).innerHTML = `<strong>Criterios:</strong><br>${criteriosHtml || "<em>No hay criterios</em>"}`;
+      document.getElementById(`contenidos-${index}`).innerHTML = `<strong>Contenidos:</strong><br>${contenidosHtml || "<em>No hay contenidos</em>"}`;
+      actualizarDuracion();
+    }
+    
+    // --- FUNCIÓN TOTALMENTE CORREGIDA ---
+    function cargarActividadExistente() {
+      const codigo = document.getElementById("actividadSelect").value;
+      if (!codigo) {
+        // Limpieza completa del formulario para una nueva actividad
+        document.getElementById("codigo").value = "";
+        document.getElementById("nombre").value = "";
+        document.getElementById("descripcion").value = "";
+        document.getElementById("unidad").value = "";
+        document.getElementById("periodo").value = "";
+        document.getElementById("duracion").value = "";
+        for (const id in choicesInstances) {
+            choicesInstances[id].setValue([]);
+        }
+        document.getElementById("resultados-container").innerHTML = "";
+        añadirResultado();
+        filaEdicion = null;
+        return;
+      }
+
+      google.script.run.withSuccessHandler(actividad => {
+        if (!actividad) return;
+        document.getElementById("codigo").value = actividad.codigo || "";
+        document.getElementById("nombre").value = actividad.nombre || "";
+        document.getElementById("descripcion").value = actividad.descripcion || "";
+        document.getElementById("unidad").value = actividad.unidad || "";
+        document.getElementById("periodo").value = actividad.periodo || "";
+
+        ["metodologia", "agrupamientos", "herramientas", "instrumentos"].forEach(id => {
+          setMultiValue(id, actividad[id] || []);
+        });
+
+        filaEdicion = actividad.fila;
+        document.getElementById("resultados-container").innerHTML = "";
+
+        if (actividad.resultados && actividad.resultados.length > 0) {
+            (actividad.resultados || []).forEach(ra_id => { // ra_id es, por ej: "IPE1_RA_1"
+                const prefijo = datosGlobales.prefijoModulo;
+                if (!prefijo) {
+                  console.error("Error: El prefijo del módulo no está definido en datosGlobales.");
+                  return;
+                }
+                const numRA = ra_id.split('_RA_')[1];
+
+                const criteriosParaEsteRA = (actividad.criterios || []).filter(c => c.id.startsWith(`${prefijo}_CE${numRA}`));
+                const contenidosParaEsteRA = (actividad.contenidos || []).filter(c_id => c_id.startsWith(`${prefijo}_CO${numRA}`));
+                
+                añadirResultado(ra_id, criteriosParaEsteRA, contenidosParaEsteRA);
+            });
+        } else {
+          añadirResultado();
+        }
+
+        setTimeout(() => actualizarDuracion(), 200); 
+
+      }).cargarActividadPorCodigo(codigo);
+    }
+    
+    function guardar() {
+      const datos = {
+        codigo: document.getElementById("codigo").value.trim(),
+        nombre: document.getElementById("nombre").value.trim(),
+        descripcion: document.getElementById("descripcion").value.trim(),
+        duracion: parseFloat(document.getElementById("duracion").value || 0),
+        unidad: parseInt(document.getElementById("unidad").value || 0, 10),
+        periodo: document.getElementById("periodo").value,
+        metodologia: getMultiValue("metodologia"),
+        agrupamientos: getMultiValue("agrupamientos"),
+        herramientas: getMultiValue("herramientas"),
+        instrumentos: getMultiValue("instrumentos"),
+        resultados: Array.from(document.querySelectorAll("select[id^='resultado-select']")).map(s => s.value).filter(Boolean),
+        criterios: Array.from(document.querySelectorAll("input.criterio:checked")).map(el => ({ 
+            id: el.value, 
+            peso: parseFloat(document.querySelector(`input.criterio-peso[data-id="${el.value}"]`)?.value || "0.00").toFixed(2) 
+        })),
+        contenidos: Array.from(document.querySelectorAll("input.contenido:checked")).map(el => el.value),
+        fila: filaEdicion
+      };
+
+      if (!datos.codigo || !datos.nombre) {
+        Swal.fire({ icon: 'error', title: 'Oops...', text: '¡El código y el nombre son obligatorios!' });
+        return;
+      }
+
+      google.script.run.withSuccessHandler(msg => {
+        Swal.fire({
+          icon: 'success', title: '¡Actividad guardada!', text: msg, confirmButtonColor: '#3085d6', confirmButtonText: 'Aceptar'
+        }).then(() => { google.script.host.close(); });
+      }).guardarActividad(datos);
+      // google.script.run.rellenadoUD(); // Descomentar si es necesario
+    }
+
+    google.script.run.withSuccessHandler(datos => {
+      datosGlobales = datos;
+      opcionesChoices.metodologia = datos.metodologias || [];
+      opcionesChoices.agrupamientos = datos.agrupamientos || [];
+      opcionesChoices.instrumentos = datos.instrumentos || [];
+      opcionesChoices.herramientas = datos.herramientas || [];
+
+      const sel = document.getElementById("actividadSelect");
+      (datos.actividades || []).forEach(act => {
+        const opt = document.createElement("option");
+        opt.value = act.codigo;
+        opt.text = `${act.codigo} - ${act.nombre}`;
+        sel.appendChild(opt);
+      });
+
+      initChoicesSelects();
+      añadirResultado();
+    }).obtenerDatos();
+  </script>
+</body>
+</html>

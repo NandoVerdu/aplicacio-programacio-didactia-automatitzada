@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <base target="_top">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <style>
+        :root { --theme-color: #6c757d; }
+        html, body { height: 100%; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; font-size: 13px; }
+        * { box-sizing: border-box; }
+        .container { display: flex; flex-direction: column; height: 100%; padding: 15px 20px; }
+        .top-panel { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 20px; padding-bottom: 15px; border-bottom: 1px solid #e0e0e0; flex-shrink: 0; }
+        #action-toolbar { display: flex; gap: 10px; padding: 15px 0; flex-wrap: wrap; flex-shrink: 0; }
+        label { display: block; margin-bottom: 5px; font-weight: 600; color: #333; text-transform: uppercase; font-size: 11px; }
+        select { width: 100%; padding: 8px; border-radius: 5px; border: 1px solid #ccc; font-size: 14px; }
+        select:disabled { background-color: #f4f4f4; cursor: not-allowed; }
+        .action-button { padding: 8px 15px; border: 1px solid var(--theme-color); background-color: #f8f9fa; color: var(--theme-color); border-radius: 5px; cursor: pointer; font-weight: 500; font-size: 13px; transition: all 0.2s ease-in-out; }
+        .action-button:hover { background-color: #e2e6ea; }
+        .hidden { display: none !important; }
+        #results-area { flex-grow: 1; background-color: #ffffff; border: 1px solid #e0e0e0; padding: 20px; overflow-y: auto; border-radius: 5px; min-height: 0; }
+        #loading { text-align: center; padding: 20px; color: #555; display: none; }
+        .info-block { margin-bottom: 25px; }
+        .info-title { font-size: 1.2em; font-weight: bold; color: var(--theme-color); border-bottom: 2px solid var(--theme-color); padding-bottom: 5px; margin-bottom: 10px; }
+        .info-table { width: 100%; border-collapse: collapse; margin-top: 10px; }
+        .info-table td { padding: 8px; border: 1px solid #ddd; }
+        .info-table td:first-child { font-weight: bold; background-color: #fafbfc; width: 30%; }
+        .result-list { list-style: none; padding-left: 0; }
+        .result-item { margin-bottom: 1em; }
+        .result-id { font-family: monospace; background-color: #e9ecef; padding: 2px 6px; border-radius: 4px; font-size: 0.9em; margin-right: 10px; }
+        .sub-list { list-style: none; padding-left: 25px; margin-top: 8px; }
+        .sub-list li { margin-bottom: 5px; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="top-panel">
+            <div><label for="familia-select">Familia</label><select id="familia-select"><option>Cargando...</option></select></div>
+            <div><label for="ciclo-select">Ciclo</label><select id="ciclo-select" disabled><option>...</option></select></div>
+            <div><label for="curso-select">Curso</label><select id="curso-select" disabled><option>...</option></select></div>
+            <div><label for="modulo-select">Módulo</label><select id="modulo-select" disabled><option>...</option></select></div>
+        </div>
+
+        <div id="action-toolbar" class="hidden">
+            <button id="btn-basicos" class="action-button">Datos Básicos</button>
+            <button id="btn-ra" class="action-button">Resultados</button>
+            <button id="btn-criterios" class="action-button">Resultados + Criterios</button>
+            <button id="btn-contenidos" class="action-button">Resultados + Contenidos</button>
+            <button id="btn-registrar" class="action-button register-button">Registrar en Hoja</button>
+        </div>
+        
+        <div id="loading">Cargando...</div>
+        <div id="results-area"></div>
+    </div>
+
+<script>
+  // Variable global para almacenar los datos del módulo seleccionado
+  let currentModuleData = null;
+
+  // Se ejecuta cuando la ventana del diálogo ha cargado completamente
+  window.onload = function() {
+    google.script.run.withSuccessHandler(data => populateSelect(data, 'familia-select')).getFamiliasProfesionales();
+    addEventListeners();
+  };
+
+  // Asigna los eventos a los elementos del HTML
+  function addEventListeners() {
+      document.getElementById('familia-select').addEventListener('change', handleFamiliaChange);
+      document.getElementById('ciclo-select').addEventListener('change', handleCicloChange);
+      document.getElementById('curso-select').addEventListener('change', handleCursoChange);
+      document.getElementById('modulo-select').addEventListener('change', handleModuloChange);
+      
+      document.getElementById('btn-basicos').addEventListener('click', () => displayData('basicos'));
+      document.getElementById('btn-ra').addEventListener('click', () => displayData('ra'));
+      document.getElementById('btn-criterios').addEventListener('click', () => displayData('criterios'));
+      document.getElementById('btn-contenidos').addEventListener('click', () => displayData('contenidos'));
+      
+      // La conexión clave: cuando se hace clic en el botón, se llama a handleRegister
+      document.getElementById('btn-registrar').addEventListener('click', handleRegister);
+  }
+  
+  // ---- MANEJADORES DE EVENTOS PARA LOS MENÚS DESPLEGABLES ----
+  function handleFamiliaChange() {
+    const familia = this.value;
+    resetUI(true);
+    if (familia) {
+        setLoading(true);
+        google.script.run.withSuccessHandler(data => populateSelect(data, 'ciclo-select')).getCiclosPorFamilia(familia);
+    }
+  }
+
+  function handleCicloChange() {
+    const ciclo = this.value;
+    const color = this.options[this.selectedIndex].dataset.color || '#6c757d';
+    document.documentElement.style.setProperty('--theme-color', color);
+    resetUI(false, ['curso-select', 'modulo-select']);
+    if (ciclo) {
+        setLoading(true);
+        google.script.run.withSuccessHandler(data => populateSelect(data, 'curso-select')).getCursosPorCiclo(ciclo);
+    }
+  }
+  
+  function handleCursoChange() {
+    const ciclo = document.getElementById('ciclo-select').value;
+    const curso = this.value;
+    resetUI(false, ['modulo-select']);
+    if (curso) {
+        setLoading(true);
+        google.script.run.withSuccessHandler(data => populateSelect(data, 'modulo-select')).getModulosPorCurso(ciclo, curso);
+    }
+  }
+  
+  function handleModuloChange() {
+    const ciclo = document.getElementById('ciclo-select').value;
+    const curso = document.getElementById('curso-select').value;
+    const moduloCodigo = this.value;
+    resetUI(false, []);
+    if (moduloCodigo) {
+        setLoading(true);
+        google.script.run.withSuccessHandler(onModuleDataLoaded).getCombinedModuleData(ciclo, moduloCodigo, curso);
+    }
+  }
+
+  // ---- LA FUNCIÓN FINAL Y CORRECTA PARA EL BOTÓN "REGISTRAR EN HOJA" ----
+  function handleRegister() {
+    if (!currentModuleData) {
+      alert("Por favor, seleccione un módulo antes de registrar.");
+      return;
+    }
+    const registerButton = document.getElementById('btn-registrar');
+    const originalButtonText = registerButton.textContent;
+    registerButton.disabled = true;
+    registerButton.textContent = "Registrando...";
+
+    // 1. Recoge el valor del curso seleccionado
+    const cursoSeleccionado = document.getElementById('curso-select').value;
+
+    // 2. Llama a la función del backend con los DOS parámetros necesarios
+    google.script.run
+      .withSuccessHandler(function(response) {
+        alert(response); // Muestra el mensaje de éxito o error del backend
+        registerButton.disabled = false;
+        registerButton.textContent = originalButtonText;
+      })
+      .withFailureHandler(function(error) {
+        alert(`Ha ocurrido un error en el servidor: ${error.message}`);
+        registerButton.disabled = false;
+        registerButton.textContent = originalButtonText;
+      })
+      .registrarDatosEnHoja(currentModuleData, cursoSeleccionado);
+  }
+  
+  // ---- LÓGICA DE DATOS Y VISUALIZACIÓN ----
+  function onModuleDataLoaded(moduleObject) {
+      setLoading(false);
+      currentModuleData = moduleObject;
+      if (currentModuleData) {
+          document.getElementById('action-toolbar').classList.remove('hidden');
+          displayData('basicos');
+      } else {
+          document.getElementById('results-area').innerHTML = "<p>Error: No se encontraron los detalles completos para este módulo.</p>";
+      }
+  }
+
+  function displayData(type) {
+    if (!currentModuleData) return;
+    const resultsArea = document.getElementById('results-area');
+    resultsArea.innerHTML = '';
+    let html = `<div class="info-block">`;
+    html += `<div class="info-title">${currentModuleData.nombre}</div>`;
+    if (type === 'basicos') {
+        html += `<table class="info-table">
+                    <tr><td>Código:</td><td>${currentModuleData.codigo}</td></tr>
+                    <tr><td>Abreviatura:</td><td>${currentModuleData.distribucion ? currentModuleData.distribucion.abreviatura : 'N/A'}</td></tr>
+                    <tr><td>Horas Semanales:</td><td>${currentModuleData.distribucion ? currentModuleData.distribucion.horasSemanales : 'N/A'}</td></tr>
+                    <tr><td>Horas Totales:</td><td>${currentModuleData.distribucion ? currentModuleData.distribucion.horasTotales : 'N/A'}</td></tr>
+                 </table>`;
+    } else {
+        html += `<ul class="result-list">`;
+        currentModuleData.temas.forEach((tema, raIdx) => {
+            const raId = `RA_${raIdx + 1}`;
+            html += `<li class="result-item"><span class="result-id">${raId}</span>${tema.resultadoAprendizaje}</li>`;
+            if (type === 'criterios' && tema.criteriosEvaluacion) {
+                html += `<ul class="sub-list">`;
+                tema.criteriosEvaluacion.forEach((criterio, ceIdx) => {
+                    const ceId = `CE${raIdx + 1}${String.fromCharCode(65 + ceIdx)}`;
+                    html += `<li><span class="result-id">${ceId}</span>${criterio}</li>`;
+                });
+                html += `</ul>`;
+            } else if (type === 'contenidos' && tema.contenidos) {
+                html += `<ul class="sub-list">`;
+                tema.contenidos.slice(1).forEach((contenido, coIdx) => {
+                    const coId = `CO${raIdx + 1}${String.fromCharCode(65 + coIdx)}`;
+                    html += `<li><span class="result-id">${coId}</span>${contenido}</li>`;
+                });
+                html += `</ul>`;
+            }
+        });
+        html += `</ul>`;
+    }
+    html += `</div>`;
+    resultsArea.innerHTML = html;
+  }
+  
+  // ---- FUNCIONES AUXILIARES ----
+  function populateSelect(data, selectId) {
+    setLoading(false);
+    const select = document.getElementById(selectId);
+    select.innerHTML = `<option value="">-- Seleccione --</option>`;
+    if (data && data.length > 0) {
+        data.forEach(item => {
+            let option;
+            if (typeof item === 'object' && item.color) { option = new Option(item.nombre, item.nombre); option.dataset.color = item.color; } 
+            else if (typeof item === 'object' && item.codigo) { option = new Option(`${item.codigo} - ${item.nombre}`, item.codigo); } 
+            else { option = new Option(item, item); }
+            select.add(option);
+        });
+        select.disabled = false;
+    }
+  }
+
+  function setLoading(isLoading, message = "Cargando...") {
+    document.getElementById('loading').style.display = isLoading ? 'block' : 'none';
+    document.getElementById('loading').textContent = message;
+  }
+
+  function resetUI(resetAll, idsToReset = []) {
+      document.getElementById('action-toolbar').classList.add('hidden');
+      document.getElementById('results-area').innerHTML = '';
+      currentModuleData = null;
+      if (resetAll) {
+          idsToReset = ['ciclo-select', 'curso-select', 'modulo-select'];
+      }
+      idsToReset.forEach(id => {
+          const select = document.getElementById(id);
+          select.disabled = true;
+          select.innerHTML = `<option>...</option>`;
+      });
+  }
+</script>
+</body>
+</html>

@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <base target="_top">
+    <style>
+        /* --- 1. Configuración y Variables de Color --- */
+        :root {
+            --primary-color: #007bff;
+            --primary-hover: #0069d9;
+            --success-color: #28a745;
+            --success-hover: #218838;
+            --danger-color: #dc3545;
+            --danger-hover: #c82333;
+            --secondary-color: #6c757d;
+            --secondary-hover: #5a6268;
+            --light-gray: #f8f9fa;
+            --border-color: #dee2e6;
+            --text-color: #212529;
+            --box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+            --box-shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.05);
+        }
+
+        /* --- 2. Estilos Generales y Tipografía --- */
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol";
+            margin: 0;
+            padding: 24px;
+            background-color: var(--light-gray);
+            color: var(--text-color);
+            font-size: 16px;
+        }
+        .container { max-width: 1100px; margin: auto; }
+        h1, h2, h3 { color: #343a40; }
+        h1 { border-bottom: 1px solid var(--border-color); padding-bottom: 16px; margin-bottom: 24px; }
+        label { font-weight: 600; display: block; margin-bottom: 6px; color: #495057; }
+        hr { border: none; border-top: 1px solid var(--border-color); margin: 24px 0; }
+        
+        /* --- 3. Estilos de Componentes (Botones, Inputs) --- */
+        button {
+            cursor: pointer;
+            border-radius: 6px;
+            border: none;
+            font-size: 14px;
+            font-weight: 600;
+            padding: 10px 16px;
+            transition: background-color 0.2s, box-shadow 0.2s;
+            color: white;
+            box-shadow: var(--box-shadow-sm);
+        }
+        button:hover { filter: brightness(1.1); box-shadow: 0 2px 5px rgba(0,0,0,0.15); }
+
+        textarea, input, select {
+            width: 100%;
+            padding: 10px;
+            font-size: 14px;
+            border: 1px solid #ced4da;
+            border-radius: 6px;
+            box-sizing: border-box;
+            transition: border-color 0.2s, box-shadow 0.2s;
+        }
+        textarea:focus, input:focus, select:focus {
+            border-color: var(--primary-color);
+            box-shadow: 0 0 0 3px rgba(0, 123, 255, 0.25);
+            outline: none;
+        }
+        textarea { resize: vertical; min-height: 50px; }
+
+        /* --- 4. Layout Principal --- */
+        .controls { margin-bottom: 24px; display: flex; align-items: center; gap: 20px; }
+        #add-module-btn { background-color: var(--success-color); }
+
+        #module-list { list-style: none; padding: 0; }
+        #module-list li {
+            background-color: white;
+            padding: 16px 20px;
+            margin-bottom: 12px;
+            border-radius: 8px;
+            box-shadow: var(--box-shadow);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .module-actions .edit { background-color: var(--primary-color); }
+        .module-actions .delete { background-color: var(--danger-color); }
+
+        /* --- 5. Modal y Formulario --- */
+        #form-modal { display: none; position: fixed; z-index: 10; left: 0; top: 0; width: 100%; height: 100%; overflow: auto; background-color: rgba(0,0,0,0.6); }
+        .modal-content {
+            background-color: #fff;
+            margin: 2% auto;
+            padding: 32px;
+            width: 95%;
+            max-width: 1000px;
+            border-radius: 12px;
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+        }
+        .form-row { display: flex; gap: 20px; }
+        .form-row > div { flex: 1; }
+        .modal-actions { align-self: flex-end; display: flex; gap: 12px; margin-top: 16px; }
+        .modal-actions .save { background-color: var(--success-color); }
+        .modal-actions .cancel { background-color: var(--secondary-color); }
+
+        /* --- 6. Formulario Dinámico de Temas (Estilos mejorados) --- */
+        #temas-form-header { color: #0056b3; }
+        #temas-container { border: 1px solid var(--border-color); padding: 16px; border-radius: 8px; max-height: 55vh; overflow-y: auto; background-color: var(--light-gray); }
+        
+        .ra-block {
+            border: 1px solid #ced4da;
+            padding: 0;
+            margin-bottom: 20px;
+            border-radius: 8px;
+            background-color: #fff;
+            box-shadow: var(--box-shadow-sm);
+            overflow: hidden; /* Para que el header redondeado funcione */
+        }
+        .block-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background-color: #e9ecef;
+            padding: 10px 16px;
+            border-bottom: 1px solid var(--border-color);
+        }
+        .block-header label { margin: 0; font-size: 1.1em; }
+
+        .ra-main-content { padding: 16px; }
+        .ra-body { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; margin-top: 16px; }
+        .sub-list h3 { margin-top: 0; font-size: 1em; color: #495057; border-bottom: 1px solid #eee; padding-bottom: 8px; }
+        
+        .item-row { display: flex; align-items: start; gap: 8px; margin-bottom: 8px; }
+        .item-controls { display: flex; flex-direction: column; gap: 4px; }
+
+        .order-btn, .delete-item-btn {
+            background-color: #f1f3f5;
+            color: #495057;
+            border: 1px solid #ced4da;
+            padding: 4px;
+            font-size: 12px;
+            line-height: 1;
+            width: 28px;
+            height: 28px;
+            box-shadow: none;
+        }
+        .order-btn:hover, .delete-item-btn:hover { background-color: #e9ecef; }
+        
+        #add-ra-btn { background-color: var(--primary-color); }
+        .add-item-btn {
+            background-color: var(--secondary-color);
+            font-size: 12px;
+            font-weight: 500;
+            padding: 6px 10px;
+            margin-top: 8px;
+            box-shadow: none;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Gestor de Módulos Formativos</h1>
+        <div class="controls">
+            <label for="cycle-selector">Selecciona un Ciclo Formativo:</label>
+            <select id="cycle-selector"></select>
+            <button id="add-module-btn">Añadir Nuevo Módulo</button>
+        </div>
+        <ul id="module-list">
+            <li id="loading">Cargando datos...</li>
+        </ul>
+    </div>
+
+    <!-- El HTML del Modal y el Script se mantienen igual que en la versión anterior -->
+    <div id="form-modal">
+        <div class="modal-content">
+            <h2 id="form-title"></h2>
+            <input type="hidden" id="form-cycle-index">
+            <input type="hidden" id="form-module-index">
+
+            <div class="form-row">
+                <div><label for="mod-codigo">Código:</label><input type="text" id="mod-codigo"></div>
+                <div><label for="mod-abreviatura">Abreviatura:</label><input type="text" id="mod-abreviatura"></div>
+                <div><label for="mod-duracion">Duración (horas):</label><input type="number" id="mod-duracion"></div>
+            </div>
+            <div><label for="mod-nombre">Nombre del Módulo:</label><input type="text" id="mod-nombre"></div>
+            
+            <hr>
+            <h3 id="temas-form-header">Contenidos del Módulo</h3>
+            <div id="temas-container">
+                <!-- El contenido dinámico se insertará aquí -->
+            </div>
+            <button id="add-ra-btn">Añadir Resultado de Aprendizaje</button>
+            
+            <div class="modal-actions">
+                <button id="save-btn" class="save">Guardar Cambios</button>
+                <button id="cancel-btn" class="cancel">Cancelar</button>
+            </div>
+        </div>
+    </div>
+
+<script>
+    // El SCRIPT JAVASCRIPT ES EXACTAMENTE EL MISMO QUE LA VERSIÓN ANTERIOR (la que incluye la funcionalidad de ordenar)
+    // Pega aquí todo el script de la respuesta anterior.
+    
+    let allCyclesData = [];
+    let currentCycleIndex = 0;
+
+    document.addEventListener('DOMContentLoaded', () => {
+        google.script.run.withSuccessHandler(onDataLoaded).obtenerDatosDeCiclos();
+        document.getElementById('cycle-selector').addEventListener('change', handleCycleChange);
+        document.getElementById('add-module-btn').addEventListener('click', showAddForm);
+        document.getElementById('save-btn').addEventListener('click', handleSave);
+        document.getElementById('cancel-btn').addEventListener('click', hideForm);
+        document.getElementById('add-ra-btn').addEventListener('click', handleAddRA);
+        document.getElementById('temas-container').addEventListener('click', handleTemasContainerClick);
+    });
+
+    function onDataLoaded(data) { allCyclesData = data; populateCycleSelector(); renderModuleList(); document.getElementById('loading').style.display = 'none'; }
+    function populateCycleSelector() { const selector = document.getElementById('cycle-selector'); selector.innerHTML = ''; allCyclesData.forEach((cycle, index) => { const option = document.createElement('option'); option.value = index; option.textContent = cycle.nombre; selector.appendChild(option); }); }
+    function renderModuleList() { const list = document.getElementById('module-list'); list.innerHTML = ''; const cycle = allCyclesData[currentCycleIndex]; if (!cycle || !cycle.modulos) { list.innerHTML = '<li>No hay módulos para este ciclo.</li>'; return; } cycle.modulos.forEach((mod, modIndex) => { const li = document.createElement('li'); li.innerHTML = `<div class="module-info"><strong>${mod.codigo || 'S/C'} - ${mod.nombre}</strong> (${mod.duracionHoras}h)</div><div class="module-actions"><button class="edit" data-mod-index="${modIndex}">Editar</button><button class="delete" data-mod-index="${modIndex}">Eliminar</button></div>`; li.querySelector('.edit').addEventListener('click', () => showEditForm(modIndex)); li.querySelector('.delete').addEventListener('click', () => handleDelete(modIndex)); list.appendChild(li); });}
+    function handleCycleChange(event) { currentCycleIndex = event.target.value; renderModuleList(); }
+    function handleDelete(moduleIndex) { const mod = allCyclesData[currentCycleIndex].modulos[moduleIndex]; if (confirm(`¿Estás seguro de que quieres eliminar el módulo "${mod.nombre}"?`)) { showLoading("Eliminando..."); google.script.run.withSuccessHandler(onDataUpdated).actualizarModulo('delete', currentCycleIndex, moduleIndex, null); }}
+    function onDataUpdated(updatedData) { allCyclesData = updatedData; renderModuleList(); hideForm(); }
+    function hideForm() { document.getElementById('form-modal').style.display = 'none'; }
+    function showLoading(message) { const list = document.getElementById('module-list'); list.innerHTML = `<li>${message}</li>`; }
+
+    function renderTemasForm(temas = []) {
+        const container = document.getElementById('temas-container');
+        container.innerHTML = '';
+        if (!temas || temas.length === 0) {
+            container.innerHTML = '<p style="text-align:center; color: #777;">No hay contenidos definidos. Haz clic en "Añadir Resultado de Aprendizaje" para empezar.</p>';
+        }
+        temas.forEach((tema, raIndex) => {
+            const raBlock = document.createElement('div');
+            raBlock.className = 'ra-block';
+            raBlock.innerHTML = `
+                <div class="block-header">
+                    <label>Resultado de Aprendizaje ${raIndex + 1}</label>
+                    <div class="item-controls">
+                        <button class="order-btn" data-action="move-up" data-target="ra" title="Mover arriba">▲</button>
+                        <button class="order-btn" data-action="move-down" data-target="ra" title="Mover abajo">▼</button>
+                        <button class="delete-item-btn" data-action="delete-ra" title="Eliminar RA">×</button>
+                    </div>
+                </div>
+                <div class="ra-main-content">
+                    <textarea class="ra-text">${tema.resultadoAprendizaje || ''}</textarea>
+                    <div class="ra-body">
+                        <div class="sub-list ce-list">
+                            <h3>Criterios de Evaluación</h3>
+                            <div class="items-wrapper">
+                            ${(tema.criteriosEvaluacion || []).map(ce => `
+                                <div class="item-row">
+                                    <textarea>${ce}</textarea>
+                                    <div class="item-controls">
+                                        <button class="order-btn" data-action="move-up" data-target="item" title="Mover arriba">▲</button>
+                                        <button class="order-btn" data-action="move-down" data-target="item" title="Mover abajo">▼</button>
+                                        <button class="delete-item-btn" data-action="delete-item" title="Eliminar criterio">×</button>
+                                    </div>
+                                </div>`).join('')}
+                            </div>
+                            <button class="add-item-btn" data-action="add-ce">Añadir Criterio</button>
+                        </div>
+                        <div class="sub-list content-list">
+                            <h3>Contenidos</h3>
+                            <div class="items-wrapper">
+                            ${(tema.contenidos || []).map(cont => `
+                                <div class="item-row">
+                                    <textarea>${cont}</textarea>
+                                    <div class="item-controls">
+                                        <button class="order-btn" data-action="move-up" data-target="item" title="Mover arriba">▲</button>
+                                        <button class="order-btn" data-action="move-down" data-target="item" title="Mover abajo">▼</button>
+                                        <button class="delete-item-btn" data-action="delete-item" title="Eliminar contenido">×</button>
+                                    </div>
+                                </div>`).join('')}
+                            </div>
+                            <button class="add-item-btn" data-action="add-content">Añadir Contenido</button>
+                        </div>
+                    </div>
+                </div>`;
+            container.appendChild(raBlock);
+        });
+        updateAllOrderButtonsVisibility();
+    }
+    
+    function updateOrderButtonsVisibility(containerSelector) { const containers = document.querySelectorAll(containerSelector); containers.forEach(container => { const items = container.querySelectorAll(':scope > .ra-block, :scope > .item-row'); items.forEach((item, index) => { const upBtn = item.querySelector('.order-btn[data-action="move-up"]'); const downBtn = item.querySelector('.order-btn[data-action="move-down"]'); if (upBtn) upBtn.style.visibility = (index === 0) ? 'hidden' : 'visible'; if (downBtn) downBtn.style.visibility = (index === items.length - 1) ? 'hidden' : 'visible'; }); }); }
+    function updateAllOrderButtonsVisibility() { updateOrderButtonsVisibility('#temas-container'); updateOrderButtonsVisibility('.ce-list .items-wrapper'); updateOrderButtonsVisibility('.content-list .items-wrapper'); }
+    function handleTemasContainerClick(event) { const target = event.target.closest('button'); if (!target) return; const action = target.dataset.action; if (!action) return; const itemToMove = target.closest('.ra-block, .item-row'); switch (action) { case 'delete-ra': if (confirm('¿Seguro que quieres eliminar este Resultado de Aprendizaje y todo su contenido?')) { itemToMove.remove(); } break; case 'delete-item': itemToMove.remove(); break; case 'add-ce': case 'add-content': const wrapper = target.previousElementSibling; const newItemRow = document.createElement('div'); newItemRow.className = 'item-row'; newItemRow.innerHTML = `<textarea></textarea><div class="item-controls"><button class="order-btn" data-action="move-up" data-target="item" title="Mover arriba">▲</button><button class="order-btn" data-action="move-down" data-target="item" title="Mover abajo">▼</button><button class="delete-item-btn" data-action="delete-item" title="Eliminar">×</button></div>`; wrapper.appendChild(newItemRow); break; case 'move-up': const previous = itemToMove.previousElementSibling; if (previous) { itemToMove.parentNode.insertBefore(itemToMove, previous); } break; case 'move-down': const next = itemToMove.nextElementSibling; if (next) { itemToMove.parentNode.insertBefore(next, itemToMove); } break; } updateAllOrderButtonsVisibility(); }
+    function handleAddRA() { const newTema = { resultadoAprendizaje: 'Nuevo Resultado de Aprendizaje', criteriosEvaluacion: ['Nuevo criterio'], contenidos: ['Nuevo contenido'] }; const currentTemas = parseTemasFromForm(); currentTemas.push(newTema); renderTemasForm(currentTemas); }
+    function parseTemasFromForm() { const temasArray = []; const raBlocks = document.querySelectorAll('#temas-container .ra-block'); raBlocks.forEach(block => { const raText = block.querySelector('.ra-text').value; const criterios = []; block.querySelectorAll('.ce-list .item-row textarea').forEach(textarea => { criterios.push(textarea.value); }); const contenidos = []; block.querySelectorAll('.content-list .item-row textarea').forEach(textarea => { contenidos.push(textarea.value); }); temasArray.push({ resultadoAprendizaje: raText, criteriosEvaluacion: criterios, contenidos: contenidos }); }); return temasArray; }
+    function showAddForm() { document.getElementById('form-title').textContent = 'Añadir Nuevo Módulo'; document.getElementById('temas-form-header').textContent = 'Contenidos del Módulo'; document.getElementById('form-cycle-index').value = currentCycleIndex; document.getElementById('form-module-index').value = -1; document.getElementById('mod-codigo').value = ''; document.getElementById('mod-nombre').value = ''; document.getElementById('mod-abreviatura').value = ''; document.getElementById('mod-duracion').value = ''; renderTemasForm([]); document.getElementById('form-modal').style.display = 'block'; }
+    function showEditForm(moduleIndex) { const mod = allCyclesData[currentCycleIndex].modulos[moduleIndex]; document.getElementById('form-title').textContent = 'Editar Módulo'; document.getElementById('temas-form-header').textContent = `Contenidos del Módulo: ${mod.nombre || ''}`; document.getElementById('form-cycle-index').value = currentCycleIndex; document.getElementById('form-module-index').value = moduleIndex; document.getElementById('mod-codigo').value = mod.codigo || ''; document.getElementById('mod-nombre').value = mod.nombre || ''; document.getElementById('mod-abreviatura').value = mod.abreviatura || ''; document.getElementById('mod-duracion').value = mod.duracionHoras || ''; renderTemasForm(mod.temas || []); document.getElementById('form-modal').style.display = 'block'; }
+    function handleSave() { const cycleIndex = document.getElementById('form-cycle-index').value; const moduleIndex = document.getElementById('form-module-index').value; const moduleData = { codigo: document.getElementById('mod-codigo').value, nombre: document.getElementById('mod-nombre').value, abreviatura: document.getElementById('mod-abreviatura').value, duracionHoras: parseInt(document.getElementById('mod-duracion').value, 10) || 0, temas: parseTemasFromForm() }; const action = (moduleIndex === '-1') ? 'add' : 'edit'; showLoading("Guardando..."); google.script.run.withSuccessHandler(onDataUpdated).actualizarModulo(action, cycleIndex, moduleIndex, moduleData); }
+
+</script>
+</body>
+</html>

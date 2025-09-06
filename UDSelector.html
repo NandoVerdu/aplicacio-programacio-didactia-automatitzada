@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <base target="_top" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://cdn.jsdelivr.net/npm/daisyui@3.8.3/dist/full.css" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Handlee&display=swap" rel="stylesheet" />
+
+  <style>
+    body {
+      font-family: 'Handlee', cursive;
+    }
+
+    [data-tooltip]:hover::after {
+      content: attr(data-tooltip);
+      position: absolute;
+      background: #1f2937;
+      color: white;
+      padding: 6px 10px;
+      font-size: 12px;
+      border-radius: 6px;
+      white-space: pre-wrap;
+      top: 100%;
+      left: 0;
+      transform: translateY(6px);
+      z-index: 20;
+      max-width: 300px;
+    }
+
+    span[data-tooltip] {
+      position: relative;
+      margin-right: 0.5rem;
+      display: inline-block;
+      cursor: help;
+    }
+  </style>
+</head>
+
+<body class="bg-base-200 p-6">
+  <div class="max-w-3xl mx-auto bg-white rounded-xl shadow-xl p-6">
+    <h1 class="text-3xl font-bold text-primary text-center mb-6">📘 Unidades Didácticas</h1>
+
+    <label class="form-control w-full mb-4">
+      <div class="label">
+        <span class="label-text">Selecciona una Unidad Didáctica</span>
+      </div>
+      <select id="udSelect" class="select select-bordered w-full"></select>
+    </label>
+
+    <div id="detalle" class="space-y-4 mt-4 hidden">
+      <div class="card shadow-lg bg-base-100">
+        <div class="card-body">
+          <h2 class="card-title text-secondary" id="udNombre"></h2>
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mt-4">
+            <div>
+              <p class="font-semibold">Resultados de Aprendizaje:</p>
+              <p id="ra" class="text-sm flex flex-wrap gap-2"></p>
+            </div>
+            <div>
+              <p class="font-semibold">Criterios de Evaluación:</p>
+              <p id="ce" class="text-sm"></p>
+            </div>
+            <div>
+              <p class="font-semibold">Contenidos:</p>
+              <p id="contenidos" class="text-sm"></p>
+            </div>
+            <div>
+              <p class="font-semibold">Duración:</p>
+              <p id="duracion" class="text-sm"></p>
+            </div>
+            <div class="col-span-2">
+              <p class="font-semibold">Actividades:</p>
+              <p id="actividades" class="text-sm"></p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let udData = [];
+    let raTooltips = {};
+
+    google.script.run.withSuccessHandler(setRA).obtenerTooltipsRA();
+    google.script.run.withSuccessHandler(renderSelect).obtenerUnidadesDidacticas();
+
+    function setRA(tooltips) {
+      raTooltips = tooltips;
+    }
+
+    function renderSelect(unidades) {
+      udData = unidades;
+      const select = document.getElementById('udSelect');
+      select.innerHTML = '<option disabled selected>Selecciona...</option>';
+
+      unidades.forEach((ud, index) => {
+        const opt = document.createElement('option');
+        opt.value = index;
+        opt.textContent = `${ud.id} - ${ud.nombre}`;
+        select.appendChild(opt);
+      });
+
+      select.addEventListener('change', e => {
+        const idx = e.target.value;
+        mostrarDetalle(udData[idx]);
+      });
+    }
+
+    function mostrarDetalle(ud) {
+      document.getElementById('detalle').classList.remove('hidden');
+      document.getElementById('udNombre').textContent = `${ud.id} - ${ud.nombre}`;
+
+      const datos = ud.datos;
+
+      // Mostrar los RA como elementos con tooltip
+      const raContainer = document.getElementById('ra');
+      raContainer.innerHTML = '';
+
+      const raCodigos = datos['RA']?.split(',') || [];
+      raCodigos.forEach(codigo => {
+        const clean = codigo.trim();
+        const span = document.createElement('span');
+        span.textContent = clean;
+        if (raTooltips[clean]) {
+          span.setAttribute('data-tooltip', raTooltips[clean]);
+        }
+        raContainer.appendChild(span);
+      });
+
+      document.getElementById('ce').textContent = datos['CE'];
+      document.getElementById('contenidos').textContent = datos['Contenidos'];
+      document.getElementById('duracion').textContent = datos['Duración'];
+      document.getElementById('actividades').textContent = datos['Actividades'];
+    }
+  </script>
+</body>
+</html>

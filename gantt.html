@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <base target="_top">
+  
+  <script src="https://cdn.jsdelivr.net/npm/frappe-gantt@0.6.1/dist/frappe-gantt.min.js"></script>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/frappe-gantt@0.6.1/dist/frappe-gantt.min.css">
+  <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+  <script src="https://cdn.tailwindcss.com"></script>
+  
+  <style>
+    /* ... (todos tus estilos se quedan igual) ... */
+    .gantt .bar-ra .bar { fill: #3b82f6; }
+    .gantt .bar-ce .bar { fill: #10b981; }
+    .gantt .bar-ra .bar-progress { fill: #93c5fd; }
+    .gantt .bar-ce .bar-progress { fill: #a7f3d0; }
+    .vista-btn.activo { background-color: #4f46e5; color: white; }
+    .gantt-container .popup-wrapper {
+      background: #333;
+      color: white;
+      border-radius: 6px;
+      padding: 12px;
+      box-shadow: 0 3px 10px rgba(0,0,0,0.2);
+      max-width: 300px;
+      pointer-events: none; /* Evita que el propio tooltip interfiera con el ratón */
+    }
+  </style>
+</head>
+<body class="bg-gray-50 p-4">
+
+  <div class="max-w-screen-xl mx-auto bg-white p-6 rounded-lg shadow-lg">
+    <!-- ... (toda la estructura HTML se queda igual) ... -->
+    <div class="flex flex-col md:flex-row justify-between items-center mb-4 border-b pb-4">
+      <h2 class="text-2xl font-bold text-gray-800">Gantt de Evaluación</h2>
+      <div id="controles-vista" class="flex flex-wrap items-center gap-2 mt-4 md:mt-0">
+        <span class="text-sm font-medium text-gray-600 mr-2">Filtrar por:</span>
+        <button data-vista="todos" class="vista-btn activo px-3 py-1 rounded-md text-sm">Todos</button>
+        <button data-vista="ra" class="vista-btn bg-gray-200 text-gray-700 px-3 py-1 rounded-md text-sm">Sólo RAs</button>
+        <button data-vista="ce" class="vista-btn bg-gray-200 text-gray-700 px-3 py-1 rounded-md text-sm">Sólo CEs</button>
+        <div id="filtros-modulos" class="flex items-center gap-2 border-l pl-2 ml-2"></div>
+      </div>
+    </div>
+    <div id="gantt-contenedor" class="min-h-[200px]"><svg id="gantt"></svg></div>
+  </div>
+
+  <script>
+    let gantt;
+    let todasLasTareas = [];
+    let modulosUnicos = new Set();
+
+    // --- (Las funciones iniciar(), procesarRespuestaServidor() y crearFiltrosDeModulo() no cambian) ---
+    function iniciar() {
+      Swal.fire({ title: 'Generando Gantt...', text: 'Calculando la distribución temporal de la evaluación.', allowOutsideClick: false, didOpen: () => { Swal.showLoading(); } });
+      google.script.run.withSuccessHandler(procesarRespuestaServidor).obtenerDatosParaGantt();
+    }
+    function procesarRespuestaServidor(respuesta) {
+      Swal.close();
+      if (respuesta.success) {
+        todasLasTareas = respuesta.data;
+        if (todasLasTareas.length > 0) {
+          todasLasTareas.forEach(task => modulosUnicos.add(task.id.split('_')[0]));
+          crearFiltrosDeModulo();
+          crearGantt(todasLasTareas);
+        } else {
+          document.getElementById('gantt-contenedor').innerHTML = '<p class="text-center text-gray-500 py-8">No hay datos para mostrar.</p>';
+        }
+      } else {
+        Swal.fire({ icon: 'error', title: 'Error al Cargar', text: respuesta.error });
+      }
+    }
+    function crearFiltrosDeModulo() {
+        const contenedor = document.getElementById('filtros-modulos');
+        if (modulosUnicos.size > 1) {
+            modulosUnicos.forEach(modulo => {
+                const btn = document.createElement('button');
+                btn.dataset.vista = modulo;
+                btn.className = 'vista-btn bg-gray-200 text-gray-700 px-3 py-1 rounded-md text-sm';
+                btn.textContent = modulo;
+                contenedor.appendChild(btn);
+            });
+        }
+    }
+
+
+    function crearGantt(tasks) {
+      const contenedorGantt = document.getElementById('gantt-contenedor');
+      contenedorGantt.innerHTML = '<svg id="gantt"></svg>';
+      if (tasks.length === 0) {
+           contenedorGantt.innerHTML = '<p class="text-center text-gray-500 py-8">No hay elementos que coincidan con el filtro.</p>';
+           return;
+      }
+      
+      gantt = new Gantt("#gantt", tasks, {
+        header_height: 50, column_width: 30, step: 24,
+        view_modes: ['Day', 'Week', 'Month'], bar_height: 20,
+        bar_corner_radius: 3, padding: 18, view_mode: 'Week',
+        date_format: 'YYYY-MM-DD', language: 'es',
+        custom_popup_html: function(task) {
+          return `<div class="p-2">
+                    <div class="font-bold text-base mb-2">${task.name}</div>
+                    <div class="text-sm opacity-90 mb-3">${task.description}</div>
+                    <div class="text-xs opacity-70 border-t border-gray-500 pt-2">
+                      <p>Inicio: ${task._start.toLocaleDateString('es-ES')}</p>
+                      <p>Fin: ${task._end.toLocaleDateString('es-ES')}</p>
+                    </div>
+                  </div>`;
+        }
+      });
+      
+      // === LLAMADA A LA NUEVA FUNCIÓN ===
+      activarTooltipsConHover();
+    }
+
+
+    // === NUEVA FUNCIÓN PARA ACTIVAR EL HOVER ===
+    function activarTooltipsConHover() {
+        // Esperamos un instante para que el Gantt se dibuje completamente
+        setTimeout(() => {
+            const bars = document.querySelectorAll('.gantt-bar');
+            const popup = document.querySelector('.gantt-container .popup-wrapper');
+            
+            bars.forEach(bar => {
+                bar.addEventListener('mouseover', (e) => {
+                    // Simular un clic para que Frappe-Gantt muestre el popup
+                    bar.dispatchEvent(new Event('click', { bubbles: true }));
+                });
+
+                bar.addEventListener('mouseout', (e) => {
+                    // Ocultar el popup cuando el ratón sale
+                    if (popup) {
+                        popup.style.display = 'none';
+                    }
+                });
+            });
+        }, 200); // 200ms de espera para asegurar que todo esté renderizado
+    }
+
+
+    // El resto del script no necesita cambios...
+    document.getElementById('controles-vista').addEventListener('click', (e) => {
+        if (e.target.classList.contains('vista-btn')) {
+            const vista = e.target.dataset.vista;
+            let tareasFiltradas = [];
+            if (vista === 'ra') tareasFiltradas = todasLasTareas.filter(t => t.custom_class === 'bar-ra');
+            else if (vista === 'ce') tareasFiltradas = todasLasTareas.filter(t => t.custom_class === 'bar-ce');
+            else if (modulosUnicos.has(vista)) tareasFiltradas = todasLasTareas.filter(t => t.id.startsWith(vista + '_'));
+            else tareasFiltradas = todasLasTareas;
+            document.querySelectorAll('.vista-btn').forEach(btn => btn.classList.remove('activo'));
+            e.target.classList.add('activo');
+            crearGantt(tareasFiltradas);
+        }
+    });
+    window.onload = iniciar;
+  </script>
+</body>
+</html>

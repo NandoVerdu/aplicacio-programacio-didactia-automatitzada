@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <base target="_top" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    /* Estilos para la tabla */
+    .table-container {
+      max-height: 85vh; /* Altura máxima para la tabla con scroll */
+      overflow: auto;
+    }
+    th, td { border: 1px solid #e5e7eb; padding: 6px; text-align: center; vertical-align: top; }
+    
+    /* Estilos para cabecera y primera columna fijas */
+    thead th {
+      background: #2563eb; color: #fff; font-weight: bold;
+      position: sticky; top: 0; z-index: 20;
+    }
+    tbody th { /* La primera columna de cada fila del body */
+      background: #f9fafb; /* Un fondo ligeramente diferente para la columna fija */
+      position: sticky; left: 0; z-index: 10;
+      text-align: left; font-weight: 500;
+      white-space: nowrap;
+    }
+    /* Asegura que la celda de la esquina (A1) esté por encima de todo */
+    thead th:first-child {
+      left: 0;
+      z-index: 30;
+    }
+
+    .cell-content { font-size: .8rem; padding: 2px; color: #111827; }
+    
+    /* Tooltip flotante */
+    #tt {
+      position: fixed; z-index: 99999; background: #1f2937; color: #fff;
+      padding: 6px 10px; font-size: 12px; border-radius: 6px; max-width: 300px;
+      pointer-events: none; box-shadow: 0 2px 8px rgba(0,0,0,.3); display: none;
+    }
+  </style>
+</head>
+<body class="bg-base-200 p-4 font-sans">
+  <div id="tt"></div>
+
+  <div class="bg-white p-6 rounded-lg shadow-lg">
+    <h2 class="text-2xl font-bold text-primary mb-4">
+      🧩 Matriz de Actividades vs. Resultados de Aprendizaje
+    </h2>
+    <div class="table-container">
+      <table class="table-auto border-collapse w-full">
+        <thead id="h"></thead>
+        <tbody id="b"></tbody>
+      </table>
+    </div>
+  </div>
+
+<script>
+google.script.run.withFailureHandler(e => {
+  console.error(e);
+  document.body.insertAdjacentHTML('beforeend', '<p class="text-red-600 font-bold">Error al cargar datos</p>');
+}).withSuccessHandler(render).obtenerMatrizRA();
+
+function render(d) {
+  if (!d || !d.ra) { console.error('datos vacíos'); return; }
+  const { ra, actividades, actividadesMap, raTooltips, raActList, raActCEPercent, raPesoGlobal } = d;
+
+  const head = document.getElementById('h');
+  const body = document.getElementById('b');
+
+  // === 1. CONSTRUIR LA CABECERA (Ahora con RAs) ===
+  let thRow = '<th>Actividad</th>'; // La primera celda de la cabecera
+  ra.forEach(rac => {
+    const peso = raPesoGlobal[rac] ?? 0;
+    thRow += `
+      <th class="whitespace-nowrap">
+        <div data-tt="${raTooltips[rac] || 'Sin descripción'}">
+          ${rac} (${peso.toFixed(1).replace('.',',')}%)
+        </div>
+      </th>`;
+  });
+  head.innerHTML = `<tr>${thRow}</tr>`;
+
+  // === 2. CONSTRUIR LAS FILAS (Ahora con Actividades) ===
+  actividades.forEach(act => {
+    let row = `<th><div data-tt="${actividadesMap[act] || ''}">${act}</div></th>`; // La primera celda de la fila
+    ra.forEach(rac => {
+      const key = `${rac}||${act}`;
+      const ces = d.raActList[key] || [];
+      const cell = ces.length
+         ? ces.map(ce => {
+             const pct = raActCEPercent[`${rac}||${act}||${ce}`] ?? 0;
+             // Quitamos el prefijo del CE para que sea más limpio
+             const ceLimpio = ce.substring(ce.indexOf('_') + 1);
+             return `<div class="cell-content">${ceLimpio} (${pct.toFixed(1).replace('.',',')}%)</div>`;
+           }).join('')
+         : '<span class="text-gray-300">—</span>';
+      row += `<td>${cell}</td>`;
+    });
+    body.insertAdjacentHTML('beforeend', `<tr>${row}</tr>`);
+  });
+}
+
+/* tooltip flotante (para RA y Actividades) */
+const tt = document.getElementById('tt');
+document.addEventListener('mouseover', e => {
+  const el = e.target.closest('[data-tt]');
+  if (el) {
+    tt.textContent = el.getAttribute('data-tt');
+    tt.style.display = 'block';
+  } else {
+    tt.style.display = 'none';
+  }
+});
+document.addEventListener('mousemove', e => {
+  if (tt.style.display === 'block') {
+    tt.style.top = (e.clientY + 16) + 'px';
+    tt.style.left = (e.clientX + 16) + 'px';
+  }
+});
+document.addEventListener('mouseout', e => {
+  if (e.target.closest('[data-tt]')) {
+    tt.style.display = 'none';
+  }
+});
+</script>
+</body>
+</html>

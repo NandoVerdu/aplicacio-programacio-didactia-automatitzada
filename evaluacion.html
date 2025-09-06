@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <base target="_top">
+  
+  <!-- 1. Cargar las librerías -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+  
+  <style>
+    /* Estilos adicionales para complementar Tailwind */
+    body {
+      background-color: #f8fafc; /* Color de fondo suave de Tailwind (gray-50) */
+    }
+  </style>
+</head>
+<body class="p-4 md:p-6 lg:p-8">
+
+  <div class="max-w-7xl mx-auto">
+    <h2 class="text-2xl font-bold text-gray-800 mb-4">Distribución de RAs y CEs por Actividad</h2>
+    
+    <!-- Contenedor de la tabla -->
+    <div id="tabla-contenedor" class="bg-white shadow-md rounded-lg overflow-hidden">
+      <!-- Mensaje de carga inicial -->
+      <div class="p-8 text-center text-gray-500">
+        <p>Cargando datos de la programación...</p>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /**
+     * Función principal que se ejecuta al cargar la página.
+     * Llama al servidor y pasa el resultado a la función de renderizado.
+     */
+    function iniciar() {
+      // Muestra un loader mientras se cargan los datos
+      Swal.fire({
+        title: 'Cargando...',
+        text: 'Obteniendo datos de la programación.',
+        allowOutsideClick: false,
+        didOpen: () => {
+          Swal.showLoading();
+        }
+      });
+      google.script.run.withSuccessHandler(procesarRespuestaServidor).calcularDistribucionEvaluacion();
+    }
+    
+    /**
+     * Procesa la respuesta del servidor (éxito o error) y actúa en consecuencia.
+     */
+    function procesarRespuestaServidor(respuesta) {
+      Swal.close(); // Cierra el loader
+
+      if (respuesta.success) {
+        renderizarTabla(respuesta.data);
+      } else {
+        // Muestra un error elegante si el backend falla
+        Swal.fire({
+          icon: 'error',
+          title: 'Error al cargar los datos',
+          text: respuesta.error,
+          confirmButtonColor: '#d33'
+        });
+        document.getElementById('tabla-contenedor').innerHTML = `<div class="p-8 text-center text-red-600">${respuesta.error}</div>`;
+      }
+    }
+
+    /**
+     * Dibuja la tabla en el HTML con los datos recibidos.
+     */
+    function renderizarTabla(datosSemanales) {
+      const contenedor = document.getElementById('tabla-contenedor');
+      
+      if (!Array.isArray(datosSemanales) || datosSemanales.length === 0) {
+        contenedor.innerHTML = '<p class="p-8 text-center text-gray-500">No hay datos disponibles para mostrar.</p>';
+        return;
+      }
+
+      // Generar el HTML de las filas de la tabla
+      const filasHtml = datosSemanales.map(fila => {
+        let contenidoCelda = '';
+        if (fila.actividades.length > 0) {
+          contenidoCelda = fila.actividades.map(act => `
+            <div class="border-l-4 border-blue-500 pl-4 mb-6">
+              <h4 class="font-semibold text-lg text-gray-700">${act.nombre}</h4>
+              
+              <!-- Lista de RAs -->
+              <div class="mt-2">
+                ${act.ras.map(ra => `<span class="inline-block bg-blue-100 text-blue-800 text-sm font-medium mr-2 mb-2 px-2.5 py-0.5 rounded">${ra}</span>`).join('')}
+              </div>
+              
+              <!-- Lista de CEs -->
+              <div class="mt-2">
+                ${act.ces.map(ce => `<span class="inline-block bg-green-100 text-green-800 text-sm font-medium mr-2 mb-2 px-2.5 py-0.5 rounded">${ce}</span>`).join('')}
+              </div>
+            </div>
+          `).join('');
+        } else {
+          contenidoCelda = '<p class="text-gray-400 italic">Sin asignación esta semana.</p>';
+        }
+
+        return `
+          <tr class="border-b border-gray-200">
+            <td class="p-4 align-top text-gray-600 capitalize">${fila.mes || ""}</td>
+            <td class="p-4 align-top text-gray-600 whitespace-nowrap">${fila.semana || ""}</td>
+            <td class="p-4 align-top">${contenidoCelda}</td>
+          </tr>
+        `;
+      }).join('');
+
+      // Construir la tabla completa
+      const tablaHtml = `
+        <table class="w-full text-left">
+          <thead class="bg-gray-100">
+            <tr>
+              <th class="p-4 font-semibold text-gray-600" style="width:10%;">Mes</th>
+              <th class="p-4 font-semibold text-gray-600" style="width:15%;">Semana</th>
+              <th class="p-4 font-semibold text-gray-600" style="width:75%;">RAs y CEs Trabajados</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-gray-200">
+            ${filasHtml}
+          </tbody>
+        </table>
+      `;
+      
+      contenedor.innerHTML = tablaHtml;
+    }
+
+    // Iniciar el proceso cuando la ventana se carga
+    window.onload = iniciar;
+  </script>
+</body>
+</html>
